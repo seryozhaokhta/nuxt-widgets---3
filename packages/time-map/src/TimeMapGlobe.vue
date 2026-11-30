@@ -16,6 +16,7 @@
             <TimeMapLabels :labels="labels" @select="onLabelClick" />
             <TimeMapMarker v-for="marker in markerPositions" :key="marker.point.id" :point="marker.point"
                 :name="marker.name" :x="marker.x" :y="marker.y" :visible="marker.visible"
+                :class="{ 'time-map-globe__behind': marker.onMap && !marker.visible }"
                 :active="marker.point.id === story?.id" :zoom="1" @select="selectPoint(marker.point)" />
         </div>
         <TimeMapControls ref="controlsRef" :can-reset="moved" :hint="hint" @zoom-in="zoomBy(ZOOM_STEP)"
@@ -209,12 +210,15 @@ function onScreen(at: LonLat): { x: number; y: number } | null {
 
 const markerPositions = computed(() => markers.value.map((marker) => {
     const point = onScreen(marker.at)
+    // Where it projects even behind the globe, so a point going round the edge
+    // fades there instead of flying across the sphere.
+    const [x, y] = projection.value(marker.at) ?? [width.value / 2, height.value / 2]
     return {
         ...marker,
         visible: marker.onMap && !!point,
-        // Percent of the frame, as the marker expects; behind the globe it keeps its last place while it fades.
-        x: point && width.value ? (point.x / width.value) * 100 : 50,
-        y: point && height.value ? (point.y / height.value) * 100 : 50,
+        // Percent of the frame, as the marker expects.
+        x: width.value ? (x / width.value) * 100 : 50,
+        y: height.value ? (y / height.value) * 100 : 50,
         px: point,
     }
 }))
@@ -286,6 +290,11 @@ const labels = computed<PlacedLabel[]>(() => {
 .time-map-globe__layer {
     position: absolute;
     inset: 0;
+}
+
+/* A point behind the globe is gone at once, not fading through the sphere. */
+.time-map-globe__behind {
+    visibility: hidden;
 }
 
 @container (max-width: 520px) {
