@@ -1,7 +1,10 @@
-<!-- The map drawing: sea, land of the current epoch, lakes, rivers, ice and hand-drawn areas. -->
+<!--
+  The map drawing: sea, land of the current epoch, lakes, rivers, ice and
+  hand-drawn areas, in whatever projection the view gives (flat or a globe).
+-->
 <template>
-    <svg class="geo" :viewBox="'0 0 ' + MAP_WIDTH + ' ' + MAP_HEIGHT" :style="{ '--zoom': zoom }" role="img"
-        :aria-label="label">
+    <svg class="geo" :viewBox="'0 0 ' + (width ?? MAP_WIDTH) + ' ' + (height ?? MAP_HEIGHT)" :style="{ '--zoom': zoom }"
+        role="img" :aria-label="label">
         <defs>
             <clipPath :id="clipId">
                 <path :d="landPath" />
@@ -19,14 +22,16 @@
         <Transition name="geo-fade">
             <path v-if="landPath" :key="landUrl" class="geo__land" :d="landPath" />
         </Transition>
-        <path v-if="lakesPath" class="geo__sea" :d="lakesPath" />
+        <path v-if="!moving && lakesPath" class="geo__sea" :d="lakesPath" />
 
         <!-- Areas are clipped to the land of the epoch, so they can be drawn loosely along coasts. -->
         <g :clip-path="'url(#' + clipId + ')'">
             <path v-for="shape in shapes.water" :key="shape.id" :class="classes(shape, 'geo__sea')" :d="shape.d" />
         </g>
-        <path v-if="riversPath.major" class="geo__river" :d="riversPath.major" />
-        <path v-if="riversPath.minor" class="geo__river geo__river--minor" :d="riversPath.minor" />
+        <template v-if="!moving">
+            <path v-if="riversPath.major" class="geo__river" :d="riversPath.major" />
+            <path v-if="riversPath.minor" class="geo__river geo__river--minor" :d="riversPath.minor" />
+        </template>
         <path v-for="shape in shapes.river" :key="shape.id" :class="classes(shape, 'geo__river geo__river--old')"
             :d="shape.d" />
         <path v-for="shape in shapes.ice" :key="shape.id" :class="classes(shape, 'geo__ice')" :d="shape.d" />
@@ -45,9 +50,12 @@
                 :fill="'url(#' + hatchId + ')'" />
         </g>
 
-        <path v-if="bordersPath" :class="['geo__borders', 'geo__feature', { 'geo__feature--visible': showBorders }]"
-            :d="bordersPath" />
-        <path v-if="coastPath" class="geo__coast" :d="coastPath" />
+        <template v-if="!moving">
+            <path v-if="bordersPath" :class="['geo__borders', 'geo__feature', { 'geo__feature--visible': showBorders }]"
+                :d="bordersPath" />
+            <path v-if="coastPath" class="geo__coast" :d="coastPath" />
+        </template>
+        <path v-if="globe" class="geo__edge" :d="spherePath" />
     </svg>
 </template>
 
@@ -74,6 +82,13 @@ const props = defineProps<{
     highlight?: string[]
     /** Land held in war while it stayed another state's: drawn hatched. */
     occupations?: Polity[]
+    /** Size of the drawing's coordinate space; default the flat map's. */
+    width?: number
+    height?: number
+    /** Drawn as a globe: the sphere gets an edge. */
+    globe?: boolean
+    /** The view is moving: fine detail (rivers, lakes, coasts) waits until it stops. */
+    moving?: boolean
 }>()
 
 const clipId = 'time-map-land-' + useId()
@@ -110,9 +125,14 @@ const riversPath = computed(() => {
     return { major: pick(true), minor: pick(false) }
 })
 
-// A state keeps its outline for a span of years; its path is drawn once.
+// A state keeps its outline for a span of years; its path is drawn once per projection.
 const polityCache = new Map<string, string>()
+let cachedFor: unknown = null
 const polityShapes = computed(() => (props.polities ?? []).map((polity) => {
+    if (cachedFor !== path.value) {
+        polityCache.clear()
+        cachedFor = path.value
+    }
     let d = polityCache.get(polity.key)
     if (d === undefined) {
         if (polityCache.size > 4000) polityCache.clear()
@@ -235,6 +255,13 @@ function classes(shape: Shape, base: string) {
 .geo__hatch-line {
     stroke: var(--aw-map-occupation);
     stroke-width: calc(1px / var(--zoom));
+}
+
+.geo__edge {
+    fill: none;
+    stroke: var(--aw-map-state-edge);
+    stroke-width: 1px;
+    opacity: 0.5;
 }
 
 .geo__borders {

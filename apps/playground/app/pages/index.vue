@@ -29,7 +29,8 @@
                 <NodeCard v-for="(card, cardIndex) in portraits" :key="cardIndex" :data="card" :locale="locale" />
             </div>
             <ArtStory v-else-if="section.id === 'story'" :data="venus" :locale="locale" />
-            <TimeMap v-else :data="ancientMap" :locale="locale" :year="mapYear" @update:year="onMapYear" />
+            <TimeMap v-else :data="ancientMap" :locale="locale" :year="mapYear" :mode="mapMode" @update:year="onMapYear"
+                @update:mode="onMapMode" />
         </section>
     </div>
 </template>
@@ -38,7 +39,7 @@
 import type { Locale } from '@art-widgets/core'
 import { NodeCard, type NodeCardData } from '@art-widgets/node-card'
 import { ArtStory, type StoryData } from '@art-widgets/story'
-import { asTimeMapData, TimeMap } from '@art-widgets/time-map'
+import { asTimeMapData, TimeMap, type TimeMapMode } from '@art-widgets/time-map'
 import portraitsJson from '~/data/portraits.json'
 import venusJson from '~/data/story-venus.json'
 import ancientMapJson from '~/data/map-ancient.json'
@@ -69,6 +70,14 @@ function onMapYear(year: number) {
     }, 400)
 }
 onBeforeUnmount(() => clearTimeout(yearTimer))
+
+/** Flat map or globe, from ?view=globe. */
+const mapMode = computed<TimeMapMode>(() => (route.query.view === 'globe' ? 'globe' : 'flat'))
+function onMapMode(mode: TimeMapMode) {
+    if (mode === mapMode.value) return
+    const { view: _view, ...query } = route.query
+    router.replace({ query: mode === 'globe' ? { ...query, view: 'globe' } : query })
+}
 
 const copies = {
     en: {

@@ -5,6 +5,8 @@ import chevronUp from './icons/chevron-up.svg'
 import close from './icons/close.svg'
 import collapse from './icons/collapse.svg'
 import fit from './icons/fit.svg'
+import globe from './icons/globe.svg'
+import map from './icons/map.svg'
 import minus from './icons/minus.svg'
 import pause from './icons/pause.svg'
 import play from './icons/play.svg'
@@ -21,6 +23,8 @@ export const icons = {
   close,
   collapse,
   fit,
+  globe,
+  map,
   minus,
   pause,
   play,
